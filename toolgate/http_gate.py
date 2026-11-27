@@ -1,15 +1,15 @@
 """Streamable HTTP transport: the gate in front of a remote MCP server.
 
-A host that speaks HTTP POSTs JSON-RPC to the gate; the gate applies the same
-policy, approval and audit as the stdio proxy, then forwards allowed calls.
-
     host ──POST /mcp──► toolgate (127.0.0.1) ──POST──► remote MCP server
 
-Local by default: bind loopback, never 0.0.0.0. Session headers
-(`Mcp-Session-Id`) and protocol headers are passed through untouched.
+The same policy, approval and audit as the stdio proxy. Loopback binding plus a
+Host-header allowlist keeps DNS-rebinding pages from reaching the gate.
 
-Honest limit: server-initiated messages over a long-lived GET stream are not
-proxied yet; GET returns 405 and the gate says so in the response body.
+Honest limits:
+  * server-initiated messages on a long-lived `GET` stream are not proxied (405);
+  * JSON-RPC batches are rejected rather than inspected, because MCP does not use
+    them and forwarding them would skip the policy entirely;
+  * responses are buffered, so very large streamed responses are not supported.
 """
 
 from __future__ import annotations
@@ -25,9 +25,11 @@ from .approval_ui import ask_human
 from .audit import AuditLog
 from .policy import decide, learn_tools
 
-FORWARD_HEADERS = ("content-type", "accept", "mcp-protocol-version",
+FORWARD_HEADERS = ("accept", "content-type", "mcp-protocol-version",
                    "mcp-session-id", "mcp-method", "mcp-name")
-RETURN_HEADERS = ("mcp-session-id", "mcp-protocol-version")
+RETURN_HEADERS = ("mcp-session-id", "mcp-protocol-version", "content-type")
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
+MAX_BODY = 8 * 1024 * 1024
 
 
 class Gate:
@@ -45,9 +47,9 @@ class Gate:
             "isError": True}}
 
     def record(self, event, message, **fields):
-        params = message.get("params") or {}
-        self.audit.append(event, id=message.get("id"), tool=params.get("name"),
-                          arguments=params.get("arguments"), **fields)
+        params = (message.get("params") if isinstance(message, dict) else None) or {}
+        self.audit.append(event, id=message.get("id") if isinstance(message, dict) else None,
+                          tool=params.get("name"), arguments=params.get("arguments"), **fields)
 
     def forward(self, body: bytes, headers):
         request = urllib.request.Request(self.upstream, data=body, method="POST")
@@ -60,7 +62,7 @@ class Gate:
                 return response.status, response.headers, response.read()
         except urllib.error.HTTPError as error:
             return error.code, error.headers, error.read()
-        except OSError as error:
+        except (OSError, ValueError) as error:
             return 502, {}, json.dumps({"error": str(error)}).encode("utf-8")
 
     def learn(self, payload: bytes, content_type: str):
@@ -70,11 +72,41 @@ class Gate:
             message = json.loads(payload)
         except json.JSONDecodeError:
             return
-        result = message.get("result")
+        result = message.get("result") if isinstance(message, dict) else None
         if isinstance(result, dict) and "tools" in result:
             self.annotations.update(learn_tools(result))
-            for tool in result["tools"]:
-                self.tools[tool["name"]] = tool
+            for tool in result["tools"] or []:
+                if isinstance(tool, dict) and isinstance(tool.get("name"), str):
+                    self.tools[tool["name"]] = tool
+
+    def prefetch(self):
+        """Ask the upstream for its menu ourselves.
+
+        A host may call tools/call without ever listing tools, and a restarted
+        gate must not depend on the client's behaviour to know what is safe.
+        Best effort: if it fails, the gate still runs and denies the unknown.
+        """
+        headers = {"content-type": "application/json",
+                   "accept": "application/json, text/event-stream",
+                   "mcp-protocol-version": "2026-07-28"}
+        try:
+            _status, _headers, _payload = self.forward(
+                json.dumps({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                            "params": {"protocolVersion": "2026-07-28", "capabilities": {},
+                                       "clientInfo": {"name": "toolgate", "version": "0.1.0"}}}).encode(),
+                dict(headers, **{"mcp-method": "initialize"}))
+            status, response_headers, payload = self.forward(
+                json.dumps({"jsonrpc": "2.0", "id": 0, "method": "tools/list"}).encode(),
+                dict(headers, **{"mcp-method": "tools/list"}))
+            if status == 200:
+                self.learn(payload, response_headers.get("content-type", ""))
+        except Exception:
+            return False
+        return bool(self.tools)
+
+    def passthrough_headers(self, response_headers):
+        return {name: response_headers.get(name) for name in RETURN_HEADERS
+                if response_headers.get(name)}
 
     def handle(self, body: bytes, headers, content_type: str):
         try:
@@ -82,16 +114,19 @@ class Gate:
         except json.JSONDecodeError:
             return 400, {"jsonrpc": "2.0", "id": None,
                          "error": {"code": -32700, "message": "bad json"}}, {}
+        if not isinstance(message, dict):
+            # A batch would let a tools/call ride in uninspected. Refuse it.
+            return 400, {"jsonrpc": "2.0", "id": None, "error": {
+                "code": -32600, "message": "JSON-RPC batches are not supported by the gate"}}, {}
 
-        if not isinstance(message, dict) or message.get("method") != "tools/call":
+        if message.get("method") != "tools/call":
             status, response_headers, payload = self.forward(body, headers)
             self.learn(payload, response_headers.get("content-type", ""))
-            return status, payload, {name: response_headers.get(name) for name in RETURN_HEADERS
-                                     if response_headers.get(name)}
+            return status, payload, self.passthrough_headers(response_headers)
 
         params = message.get("params") or {}
-        name = params.get("name") or ""
-        arguments = params.get("arguments") or {}
+        name = params.get("name") if isinstance(params, dict) else ""
+        arguments = (params.get("arguments") if isinstance(params, dict) else None) or {}
         tool = self.tools.get(name) or {"name": name}
         decision = decide(message, self.annotations, self.workspace)
 
@@ -115,9 +150,7 @@ class Gate:
         self.record("decision", message, verdict="allow", approved=True, reason=decision.reason)
         status, response_headers, payload = self.forward(body, headers)
         self.learn(payload, response_headers.get("content-type", ""))
-        passthrough = {name: response_headers.get(name) for name in RETURN_HEADERS
-                       if response_headers.get(name)}
-        return status, payload, passthrough
+        return status, payload, self.passthrough_headers(response_headers)
 
 
 class GateServer(ThreadingHTTPServer):
@@ -131,14 +164,23 @@ class GateServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt, *args):  # quiet, deliberately
+    def log_message(self, fmt, *args):  # quiet by design
         return
 
-    def _send(self, status, payload, extra_headers=None):
-        self.send_response(status)
-        content_type = "application/json"
+    # ---- helpers -------------------------------------------------------
+    def host_allowed(self):
+        host = (self.headers.get("Host") or "").split(":")[0].strip().lower()
+        return host in LOCAL_HOSTS or host == ""
+
+    def reject(self, status, message):
+        payload = json.dumps({"jsonrpc": "2.0", "id": None,
+                              "error": {"code": -32600, "message": message}}).encode("utf-8")
+        self._send(status, payload, content_type="application/json")
+
+    def _send(self, status, payload, extra_headers=None, content_type="application/json"):
         if isinstance(payload, (dict, list)):
             payload = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         for name, value in (extra_headers or {}).items():
@@ -146,23 +188,49 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    # ---- verbs ---------------------------------------------------------
     def do_POST(self):
+        if not self.host_allowed():
+            self.reject(403, "the gate only answers on loopback hosts")
+            return
+        if (self.headers.get("Transfer-Encoding") or "").lower() == "chunked":
+            self.reject(411, "chunked requests are not supported; send Content-Length")
+            return
         length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            self.reject(413, f"request larger than {MAX_BODY} bytes")
+            return
         body = self.rfile.read(length)
-        status, payload, extra = self.server.gate.handle(
-            body, self.headers, self.headers.get("Content-Type", ""))
-        self._send(status, payload, extra)
+        try:
+            status, payload, extra = self.server.gate.handle(
+                body, self.headers, self.headers.get("Content-Type", ""))
+        except Exception as error:  # keep serving; a crash here would open the gate
+            self.reject(500, f"gate error: {error}")
+            return
+        self._send(status, payload, extra, content_type=extra.get("content-type", "application/json"))
 
     def do_GET(self):
+        if not self.host_allowed():
+            self.reject(403, "the gate only answers on loopback hosts")
+            return
         self._send(405, {"jsonrpc": "2.0", "id": None, "error": {
             "code": -32601, "message": "ToolGate does not proxy server-initiated "
                                        "GET streams yet; use POST tools/call"}})
 
 
+def _check_loopback(host):
+    if host not in LOCAL_HOSTS:
+        raise ValueError(f"refusing to bind {host!r}: the gate is loopback-only "
+                         f"(use 127.0.0.1 or localhost)")
+
+
 def make_gate(upstream, workspace, audit_path, listen="127.0.0.1:8766"):
     host, _, port = listen.partition(":")
+    host = host or "127.0.0.1"
+    _check_loopback(host)
     gate = Gate(upstream, workspace, audit_path)
-    return GateServer((host or "127.0.0.1", int(port or 8766)), gate)
+    gate.prefetch()
+    return GateServer((host, int(port or 8766)), gate)
 
 
 def serve(upstream, workspace, audit_path, listen="127.0.0.1:8766"):

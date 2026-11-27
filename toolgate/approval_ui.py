@@ -27,6 +27,9 @@ def ask_human(ticket, tool, arguments) -> bool:
     except Exception:
         return False
 
+    # A wrong code gets three tries. More than that is automation, not a person.
+    attempts = {"left": 3}
+
     root = tk.Tk()
     root.withdraw()
     win = tk.Toplevel(root)
@@ -64,9 +67,14 @@ def ask_human(ticket, tool, arguments) -> bool:
     def attempt():
         if suffix_ok(entry.get(), ticket.token):
             finish(True)
+            return
+        attempts["left"] -= 1
+        entry.delete(0, "end")
+        if attempts["left"] <= 0:
+            status.config(text="Too many wrong codes. This request is denied.")
+            finish(False)
         else:
-            status.config(text="That code does not match. Look at the approval code above.")
-            entry.delete(0, "end")
+            status.config(text=f"That code does not match. {attempts['left']} tries left.")
 
     row = tk.Frame(win, bg="#0f172a")
     row.pack(fill="x", pady=(6, 0))

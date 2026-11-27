@@ -1,23 +1,22 @@
-"""Day 6 uses the Day 5 policy unchanged (kept here so each day is a runnable snapshot).
+"""Turn a tool call into allow, ask or deny - deterministically.
 
-Day 4 - the policy: turn a tool call into allow, ask or deny.
-
-This module is deliberately pure: no I/O, no network, no model. Give it a call
-and what we know about the tool, and it returns a decision with a reason.
-That is what makes it testable, reviewable and impossible to sweet-talk.
+Deliberately pure: no I/O, no network, no model. Give it a call and what we know
+about the tool, and it returns a decision with a reason. That is what makes it
+testable, reviewable and impossible to sweet-talk.
 
 The three verdicts:
     allow  - run it
-    ask    - needs a human yes (Day 5 turns this into a real approval)
+    ask    - needs a human yes
     deny   - never run it
 
 Rules, in order (first match wins):
     1. not a tools/call              -> allow (nothing is executed)
-    2. tool missing from the menu    -> deny  (we know nothing about it)
-    3. argument escapes the workspace-> deny  (path traversal, absolute path)
-    4. destructiveHint is true       -> ask   (deletes, sends, spends)
-    5. readOnlyHint is true          -> allow
-    6. anything else (writes)        -> ask
+    2. malformed params/arguments     -> deny  (shape confusion)
+    3. tool missing from the menu     -> deny  (we know nothing about it)
+    4. a path argument escapes        -> deny  (traversal, absolute path)
+    5. destructiveHint is true        -> ask   (deletes, sends, spends)
+    6. readOnlyHint is true           -> allow
+    7. anything else                  -> ask   (writes, unknown shapes)
 """
 
 from __future__ import annotations
@@ -28,9 +27,16 @@ import re
 from dataclasses import dataclass
 from urllib.parse import unquote
 
-WINDOWS_ABSOLUTE = re.compile(r"^(?:[A-Za-z]:[\/]|\\|//)")
+from .hashing import canonical
 
-PATH_KEYS = {"path", "file", "filename", "dir", "directory", "target", "cwd", "source", "dest"}
+# Drive letters and UNC paths are absolute on Windows but look like odd relative
+# names on Linux; both are treated as outside the workspace everywhere.
+WINDOWS_ABSOLUTE = re.compile(r"^(?:[A-Za-z]:/|//)")
+
+PATH_KEYS = {
+    "path", "paths", "file", "files", "filename", "file_path", "filepath",
+    "dir", "directory", "folder", "target", "cwd", "source", "dest", "destination",
+}
 
 
 @dataclass(frozen=True)
@@ -47,8 +53,6 @@ def _decode_layers(raw: str, limit: int = 3) -> str:
 
     A server may decode an argument once, twice or not at all, so a single
     unquote is not enough: "..%252f" becomes "..%2f" and then "../".
-    Three layers covers the encodings seen in real payloads without turning
-    legitimately named files into errors.
     """
     value = raw
     for _ in range(limit):
@@ -66,11 +70,8 @@ def _escapes_workspace(raw: str, workspace: pathlib.Path) -> bool:
     raw = _decode_layers(raw).replace(chr(92), "/")
     if chr(0) in raw:
         return True
-    # A drive letter or UNC path is absolute on Windows and merely a strange
-    # relative name on Linux. Treat it as outside the workspace on any platform
-    # so the same rule holds in CI and on a developer machine.
     if WINDOWS_ABSOLUTE.match(raw):
-        return os.name != "nt" or not pathlib.Path(raw).resolve(strict=False).is_relative_to(workspace.resolve())
+        return os.name != "nt" or not pathlib.Path(raw).resolve(strict=False).is_relative_to(workspace)
     if raw.startswith("~"):
         return True
     candidate = pathlib.Path(raw)
@@ -79,27 +80,46 @@ def _escapes_workspace(raw: str, workspace: pathlib.Path) -> bool:
     except (OSError, RuntimeError):
         return True
     try:
-        return not resolved.is_relative_to(workspace.resolve())
+        return not resolved.is_relative_to(workspace)
     except (OSError, RuntimeError):
         return True
 
 
+def _first_escape(arguments: dict, workspace: pathlib.Path):
+    """(key, value) of the first path argument that leaves the workspace."""
+    for key, value in arguments.items():
+        if not isinstance(key, str) or key.lower() not in PATH_KEYS:
+            continue
+        values = value if isinstance(value, (list, tuple)) else [value]
+        for item in values:
+            if isinstance(item, str) and _escapes_workspace(item, workspace):
+                return key, item
+    return None
+
+
 def decide(message, annotations_by_tool, workspace):
     """The whole guardrail. `annotations_by_tool` comes from tools/list."""
-    if message.get("method") != "tools/call":
+    if not isinstance(message, dict) or message.get("method") != "tools/call":
         return Decision("allow", "not a tool call")
 
-    params = message.get("params") or {}
-    name = params.get("name") or ""
+    params = message.get("params")
+    if not isinstance(params, dict):
+        return Decision("deny", "tools/call without an object of params")
+    name = params.get("name")
     arguments = params.get("arguments") or {}
-    annotations = annotations_by_tool.get(name)
+    if not isinstance(name, str) or not name:
+        return Decision("deny", "tools/call without a tool name")
+    if not isinstance(arguments, dict):
+        return Decision("deny", f"{name} arguments are not an object")
 
-    if annotations is None:
-        return Decision("deny", f"{name or 'unnamed tool'} is not in the approved tool menu")
+    annotations = (annotations_by_tool or {}).get(name)
+    if not isinstance(annotations, dict):
+        return Decision("deny", f"{name} is not in the approved tool menu")
 
-    for key, value in arguments.items():
-        if key.lower() in PATH_KEYS and isinstance(value, str) and _escapes_workspace(value, workspace):
-            return Decision("deny", f"argument {key}={value!r} points outside the workspace")
+    escape = _first_escape(arguments, pathlib.Path(workspace).resolve())
+    if escape:
+        key, value = escape
+        return Decision("deny", f"argument {key}={value!r} points outside the workspace")
 
     if annotations.get("destructiveHint") is True:
         return Decision("ask", f"{name} can destroy or send things, so it needs a human yes")
@@ -109,11 +129,18 @@ def decide(message, annotations_by_tool, workspace):
 
 
 def learn_tools(list_result):
-    """Build {tool name: annotations} from a tools/list reply. The server is the
-    source of these hints, so treat them as claims, not facts - that is why every
-    tool we never saw is denied rather than trusted."""
+    """Build {tool name: annotations} from a tools/list reply.
+
+    The server is the source of these hints, so treat them as claims, not facts:
+    every tool we never saw is denied rather than trusted.
+    """
     tools = {}
-    for tool in (list_result or {}).get("tools") or []:
-        if isinstance(tool, dict) and tool.get("name"):
-            tools[tool["name"]] = tool.get("annotations") or {}
+    raw = (list_result or {}).get("tools") if isinstance(list_result, dict) else None
+    for tool in raw or []:
+        if isinstance(tool, dict) and isinstance(tool.get("name"), str) and tool["name"]:
+            annotations = tool.get("annotations")
+            tools[tool["name"]] = annotations if isinstance(annotations, dict) else {}
     return tools
+
+
+__all__ = ["Decision", "decide", "learn_tools", "canonical"]

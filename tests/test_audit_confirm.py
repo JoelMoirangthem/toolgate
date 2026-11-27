@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-import pathlib
-import sys
+
+import pytest
 
 
 from toolgate.audit import AuditLog, verify
@@ -86,3 +86,17 @@ def test_suffix_is_case_and_space_insensitive():
 
 def test_whole_token_is_accepted_for_short_tokens():
     assert suffix_ok("abcd", "abcd", length=8)
+
+
+def test_appending_to_a_broken_chain_is_refused(tmp_path):
+    from toolgate.audit import ChainBroken, AuditLog
+
+    path = tmp_path / "audit.jsonl"
+    build(path)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    record = json.loads(lines[1])
+    record["approved"] = False
+    lines[1] = json.dumps(record)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(ChainBroken):
+        AuditLog(path)

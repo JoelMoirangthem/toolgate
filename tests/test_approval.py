@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pathlib
-import sys
 
 
 from toolgate.approval import ApprovalStore, new_ticket

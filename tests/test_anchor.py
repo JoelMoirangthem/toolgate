@@ -101,3 +101,42 @@ def test_missing_anchor_is_reported(tmp_path):
     build(audit)
     ok, reason = check(audit, tmp_path / "nope.json")
     assert not ok and "missing" in reason
+
+
+def test_signed_anchor_requires_the_key(tmp_path):
+    audit = tmp_path / "audit.jsonl"
+    anchor = tmp_path / "anchor.json"
+    build(audit)
+    make_anchor(audit, anchor, key="secret")
+    ok, reason = check(audit, anchor, key=None)
+    assert not ok and "signed; set GATE_ANCHOR_KEY" in reason
+
+
+def test_unsigned_anchor_is_rejected_when_a_key_is_supplied(tmp_path):
+    audit = tmp_path / "audit.jsonl"
+    anchor = tmp_path / "anchor.json"
+    build(audit)
+    make_anchor(audit, anchor)
+    ok, reason = check(audit, anchor, key="secret")
+    assert not ok and "unsigned" in reason
+
+
+def test_invalid_anchor_json_is_reported_not_raised(tmp_path):
+    audit = tmp_path / "audit.jsonl"
+    anchor = tmp_path / "anchor.json"
+    build(audit)
+    anchor.write_text("{not json", encoding="utf-8")
+    ok, reason = check(audit, anchor)
+    assert not ok and "not valid JSON" in reason
+
+
+def test_non_numeric_anchor_count_is_reported(tmp_path):
+    audit = tmp_path / "audit.jsonl"
+    anchor = tmp_path / "anchor.json"
+    build(audit)
+    make_anchor(audit, anchor)
+    record = json.loads(anchor.read_text(encoding="utf-8"))
+    record["count"] = "many"
+    anchor.write_text(json.dumps(record), encoding="utf-8")
+    ok, reason = check(audit, anchor)
+    assert not ok and "not a number" in reason

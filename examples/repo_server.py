@@ -42,6 +42,8 @@ def target(raw):
 
 
 def run_tool(name, arguments):
+    if not isinstance(arguments, dict):
+        return text("arguments must be an object", True)
     if name == "list_files":
         files = sorted(str(p.relative_to(REPO)).replace("\\", "/") for p in REPO.rglob("*") if p.is_file())
         return text(chr(10).join(files))
@@ -49,7 +51,10 @@ def run_tool(name, arguments):
         path = target(arguments.get("path", ""))
         if not path or not path.is_file():
             return text(f"cannot read {arguments.get('path')!r}", True)
-        return text(path.read_text(encoding="utf-8"))
+        try:
+            return text(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError) as error:
+            return text(f"cannot read {arguments.get('path')!r}: {error}", True)
     if name == "delete_file":
         path = target(arguments.get("path", ""))
         if not path or not path.is_file():
@@ -60,6 +65,9 @@ def run_tool(name, arguments):
 
 
 def handle(message):
+    if not isinstance(message, dict):
+        return {"jsonrpc": "2.0", "id": None,
+                "error": {"code": -32600, "message": "expected one JSON-RPC object"}}
     method = message.get("method")
     mid = message.get("id")
     params = message.get("params") or {}
@@ -82,7 +90,13 @@ def main():
         line = line.strip()
         if not line:
             continue
-        answer = handle(json.loads(line))
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            print(json.dumps({"jsonrpc": "2.0", "id": None,
+                              "error": {"code": -32700, "message": "bad json"}}), flush=True)
+            continue
+        answer = handle(message)
         if answer is not None:
             print(json.dumps(answer), flush=True)
 

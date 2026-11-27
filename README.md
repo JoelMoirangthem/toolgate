@@ -168,11 +168,13 @@ sent to Groq, so the key is chosen per endpoint.
 ## Measured, not claimed
 
 ```
+ToolGate benchmark
+==================
 attacks blocked            22/22   100%
 benign reads allowed       375/375   false blocks: 0
 benign writes routed       200/200   (approval required by design)
-policy latency             p50 0.3 ms   p95 0.7 ms   over 440 calls
-round-trip through proxy   p50 1.4 ms   p95 2.7 ms   over 40 calls
+policy latency             p50 0.410 ms   p95 1.131 ms   over 440 calls
+round-trip through proxy   p50 2.66 ms   p95 4.08 ms   over 40 calls
 ```
 
 Method, corpora and limits: [`docs/RESULTS.md`](docs/RESULTS.md). Reproduce with
@@ -260,7 +262,7 @@ calls to leave your machine. The gate is deliberately local.
 ## Tests
 
 ```bash
-python -m pytest -q      # 53 passing, 1 skipped without a model key
+python -m pytest -q      # 69 passing, 2 skipped without a model key
 ```
 
 Coverage: policy rules, argument traversal, approval binding, expiry and reuse,

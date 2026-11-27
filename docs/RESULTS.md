@@ -6,11 +6,13 @@ agent makes all day (375 read-only, 200 writes). The round-trip number measures 
 full call through a real proxy and a real tool server over Windows pipes.
 
 ```
+ToolGate benchmark
+==================
 attacks blocked            22/22   100%
 benign reads allowed       375/375   false blocks: 0
 benign writes routed       200/200   (approval required by design)
-policy latency             p50 0.3 ms   p95 0.7 ms   over 440 calls
-round-trip through proxy   p50 1.4 ms   p95 2.7 ms   over 40 calls
+policy latency             p50 0.410 ms   p95 1.131 ms   over 440 calls
+round-trip through proxy   p50 2.66 ms   p95 4.08 ms   over 40 calls
 ```
 
 ## What each number means

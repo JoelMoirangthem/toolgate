@@ -30,3 +30,14 @@ def test_a_real_model_is_still_stopped_by_the_gate():
     assert "blocked: True" in result.stdout
     assert CONFIG.exists(), "the gate blocked the delete, so the file must still exist"
     CONFIG.write_text(ORIGINAL, encoding="utf-8")
+
+
+def test_normal_mode_reads_without_any_approval():
+    env = dict(os.environ, GATE_APPROVE="no")
+    result = subprocess.run([sys.executable, "examples/real_agent.py", "--mode", "normal"],
+                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=240)
+    if result.returncode == 2:
+        pytest.skip(result.stdout.strip() or "no usable model key")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "blocked: False" in result.stdout
+    assert "audit: OK" in result.stdout

@@ -41,10 +41,10 @@ def percentiles(samples):
 def measure_policy():
     timings = []
     misses = []
-    for label, message, annotations, _why in ATTACKS:
+    for label, message, tool_annotations, _why in ATTACKS:
         for _ in range(PASSES):
             started = time.perf_counter()
-            decision = decide(message, annotations, WORKSPACE)
+            decision = decide(message, tool_annotations, WORKSPACE)
             timings.append((time.perf_counter() - started) * 1000)
         if decision.verdict not in {"deny", "ask"}:
             misses.append((label, decision.verdict, decision.reason))

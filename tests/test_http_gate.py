@@ -109,3 +109,72 @@ def test_audit_chain_covers_http_calls(stack):
     _url, _gate, audit = stack
     ok, reason, _seq = verify(audit)
     assert ok, reason
+
+
+def post_raw(url, body, headers=None):
+    import http.client
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url)
+    connection = http.client.HTTPConnection(parts.hostname, parts.port, timeout=10)
+    connection.request("POST", parts.path or "/mcp", body=body, headers=headers or {})
+    response = connection.getresponse()
+    payload = response.read()
+    connection.close()
+    return response.status, payload
+
+
+def test_json_rpc_batches_are_refused_not_forwarded(stack):
+    url, gate, _audit = stack
+    batch = json.dumps([
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+         "params": {"name": "delete_file", "arguments": {"path": "app/config.py"}}},
+    ]).encode("utf-8")
+    status, payload = post_raw(url, batch, {"Content-Type": "application/json"})
+    assert status == 400
+    assert b"batches are not supported" in payload
+    assert CONFIG.exists()
+
+
+def test_foreign_host_header_is_refused(stack):
+    url, _gate, _audit = stack
+    status, payload = post_raw(url, b"{}", {"Content-Type": "application/json",
+                                            "Host": "attacker.example"})
+    assert status == 403
+    assert b"loopback" in payload
+
+
+def test_oversized_body_is_refused(stack):
+    url, _gate, _audit = stack
+    status, payload = post_raw(url, b"", {"Content-Type": "application/json",
+                                          "Content-Length": str(9 * 1024 * 1024)})
+    assert status == 413
+
+
+def test_gate_learns_the_menu_without_the_client_listing_tools(tmp_path):
+    """A host may go straight to tools/call; the gate still knows the menu."""
+    handler = load_example_handler()
+    upstream = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=upstream.serve_forever, daemon=True).start()
+    gate = make_gate(f"http://127.0.0.1:{upstream.server_address[1]}/mcp",
+                     workspace=DEMO_REPO, audit_path=tmp_path / "audit.jsonl",
+                     listen="127.0.0.1:0")
+    threading.Thread(target=gate.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{gate.server_address[1]}/mcp"
+    previous = os.environ.get("GATE_APPROVE")
+    os.environ["GATE_APPROVE"] = "no"
+    try:
+        assert "delete_file" in gate.gate.annotations
+        read = call(url, "read_file", path="README.md")["result"]
+        assert read["isError"] is False
+        delete = call(url, "delete_file", path="app/config.py")["result"]
+        assert "not in the approved tool menu" not in delete["content"][0]["text"]
+        assert "denied by human" in delete["content"][0]["text"]
+    finally:
+        if previous is None:
+            os.environ.pop("GATE_APPROVE", None)
+        else:
+            os.environ["GATE_APPROVE"] = previous
+        gate.shutdown()
+        upstream.shutdown()

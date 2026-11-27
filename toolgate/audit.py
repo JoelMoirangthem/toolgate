@@ -1,4 +1,4 @@
-"""Day 6 - an audit log that shows when someone edits it.
+"""A tamper-evident audit log.
 
 Each line carries the hash of the line before it, so every entry seals the whole
 history behind it:
@@ -6,36 +6,31 @@ history behind it:
     {"seq":1,"prev":"000...","event":"decision", ... ,"hash":"a1b2..."}
     {"seq":2,"prev":"a1b2...","event":"decision", ... ,"hash":"c3d4..."}
 
-Change one field in the middle and every later line no longer matches. That is
-detectable without any server, database or signature.
+Edit a field in the middle and verification names that entry. Remove or reorder
+entries and it notices too.
 
-Honest limit: a chain catches edits and reordering, not the removal of the last
-few lines. Proving "nothing was removed" needs an anchor outside the file (a
-periodic hash to another system, a signature, or a notary). We note it here so
-the threat model is not a fantasy.
+Honest limit: a chain cannot notice that the *last* lines were deleted, because
+what remains still verifies. `toolgate anchor` exists for exactly that, and the
+anchor is only useful if it is stored somewhere else.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import pathlib
 import time
 
+from .hashing import canonical, chain_hash, digest
+
 GENESIS = "0" * 64
 
 
-def canonical(value) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-
-
-def digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def entry_hash(previous: str, body: dict) -> str:
-    """The seal over this entry, given the seal of the one before it."""
-    return digest(previous + "\n" + canonical(body))
+    return chain_hash(previous, body)
+
+
+class ChainBroken(RuntimeError):
+    """Raised when appending to a log whose chain no longer verifies."""
 
 
 class AuditLog:
@@ -44,7 +39,10 @@ class AuditLog:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.previous = GENESIS
         self.count = 0
-        if self.path.exists():
+        if self.path.exists() and self.path.stat().st_size:
+            ok, reason, seq = verify(self.path)
+            if not ok:
+                raise ChainBroken(f"refusing to append to a broken chain: {reason} at entry {seq}")
             self._resume()
 
     def _resume(self):
@@ -78,6 +76,8 @@ def verify(path):
             record = json.loads(line)
         except json.JSONDecodeError:
             return False, "line is not valid JSON", expected_seq
+        if not isinstance(record, dict):
+            return False, "entry is not a JSON object", expected_seq
         if record.get("seq") != expected_seq:
             return False, "entries were removed or reordered", expected_seq
         if record.get("prev") != previous:
@@ -90,10 +90,4 @@ def verify(path):
     return True, "chain intact", None
 
 
-if __name__ == "__main__":
-    import sys
-
-    target = sys.argv[1] if len(sys.argv) > 1 else "captures/audit.jsonl"
-    ok, reason, seq = verify(target)
-    print("OK   ", target, "-", reason) if ok else print("BROKEN", target, "-", reason, "at entry", seq)
-    raise SystemExit(0 if ok else 1)
+__all__ = ["AuditLog", "ChainBroken", "GENESIS", "canonical", "digest", "entry_hash", "verify"]

@@ -1,26 +1,43 @@
-"""Command line: run the gate in front of a tool server, or verify its log."""
+"""Command line: run the gate, verify the log, anchor the head."""
 
 from __future__ import annotations
 
 import argparse
-import pathlib
-
 import os
+import pathlib
+import sys
 
-from . import anchor as anchors
-from .audit import verify
+from . import __version__, anchor as anchors
+from .audit import ChainBroken, verify
 from .proxy import Proxy
 
 
+def _verify(args) -> int:
+    audit = pathlib.Path(args.audit)
+    if not audit.exists():
+        print(f"BROKEN {audit} - file does not exist")
+        return 1
+    ok, reason, seq = verify(audit)
+    print(("OK    " if ok else "BROKEN") + f" {audit} - {reason}" +
+          (f" at entry {seq}" if seq else ""))
+    if args.anchor:
+        anchored, anchor_reason = anchors.check(audit, args.anchor, os.getenv("GATE_ANCHOR_KEY"))
+        print(("OK    " if anchored else "BROKEN") + f" anchor - {anchor_reason}")
+        ok = ok and anchored
+    return 0 if ok else 1
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="toolgate",
-                                     description="Enforce what an agent may do, one tool call at a time.")
+    parser = argparse.ArgumentParser(
+        prog="toolgate",
+        description="Enforce what an agent may do, one tool call at a time.")
+    parser.add_argument("--version", action="version", version=f"toolgate {__version__}")
     sub = parser.add_subparsers(dest="command")
 
-    run = sub.add_parser("run", help="start the gate in front of a tool server")
-    run.add_argument("--server", required=True, help="path to the MCP tool server")
-    run.add_argument("--workspace", default="workspace", help="files the agent may touch")
-    run.add_argument("--audit", default="captures/audit.jsonl", help="where the chain is written")
+    run_cmd = sub.add_parser("run", help="start the gate in front of a tool server")
+    run_cmd.add_argument("--server", required=True, help="path to the MCP tool server")
+    run_cmd.add_argument("--workspace", default="workspace", help="files the agent may touch")
+    run_cmd.add_argument("--audit", default="captures/audit.jsonl", help="where the chain is written")
 
     verify_cmd = sub.add_parser("verify", help="check the audit chain for edits")
     verify_cmd.add_argument("--audit", default="captures/audit.jsonl")
@@ -38,24 +55,29 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     if args.command == "run":
-        Proxy(args.server, workspace=args.workspace, audit_path=args.audit).serve()
+        try:
+            Proxy(args.server, workspace=args.workspace, audit_path=args.audit).serve()
+        except (FileNotFoundError, ChainBroken) as error:
+            print(f"toolgate: {error}", file=sys.stderr)
+            return 1
         return 0
     if args.command == "verify":
-        ok, reason, seq = verify(pathlib.Path(args.audit))
-        print(("OK    " if ok else "BROKEN") + f" {args.audit} - {reason}" +
-              (f" at entry {seq}" if seq else ""))
-        if args.anchor:
-            anchored, anchor_reason = anchors.check(args.audit, args.anchor, os.getenv("GATE_ANCHOR_KEY"))
-            print(("OK    " if anchored else "BROKEN") + f" anchor - {anchor_reason}")
-            ok = ok and anchored
-        return 0 if ok else 1
+        return _verify(args)
     if args.command == "serve-http":
         from .http_gate import serve
 
-        serve(args.upstream, args.workspace, args.audit, args.listen)
+        try:
+            serve(args.upstream, args.workspace, args.audit, args.listen)
+        except (ValueError, ChainBroken, OSError) as error:
+            print(f"toolgate: {error}", file=sys.stderr)
+            return 1
         return 0
     if args.command == "anchor":
-        record = anchors.make_anchor(args.audit, args.out, os.getenv("GATE_ANCHOR_KEY"))
+        try:
+            record = anchors.make_anchor(args.audit, args.out, os.getenv("GATE_ANCHOR_KEY"))
+        except (OSError, ValueError) as error:
+            print(f"toolgate: cannot anchor: {error}", file=sys.stderr)
+            return 1
         print(f"anchored {args.audit} at entry {record['count']} -> {args.out}" +
               (" (signed)" if record["signature"] else ""))
         return 0

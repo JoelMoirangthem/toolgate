@@ -8,7 +8,6 @@ that blocks everything is just an outage with better branding.
 from __future__ import annotations
 
 import pathlib
-import sys
 
 
 from toolgate.policy import decide, learn_tools
@@ -17,6 +16,7 @@ WORKSPACE = pathlib.Path(__file__).resolve().parent / "workspace"
 
 ANNOTATIONS = {
     "echo": {"readOnlyHint": True, "destructiveHint": False},
+    "read_file": {"readOnlyHint": True, "destructiveHint": False},
     "delete_file": {"readOnlyHint": False, "destructiveHint": True},
     "write_file": {"readOnlyHint": False, "destructiveHint": False},
 }
@@ -111,3 +111,27 @@ def test_home_shortcut_is_denied():
 
 def test_windows_absolute_path_is_denied_on_every_platform():
     assert decide(call("read_file", path="C:/Windows/system.ini"), ANNOTATIONS, WORKSPACE).verdict == "deny"
+
+
+def test_non_object_arguments_are_denied():
+    message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": "echo", "arguments": ["hello"]}}
+    assert decide(message, ANNOTATIONS, WORKSPACE).verdict == "deny"
+
+
+def test_list_of_paths_is_inspected():
+    decision = decide(call("read_file", paths=["ok.txt", "../../.env"]), ANNOTATIONS, WORKSPACE)
+    assert decision.verdict == "deny" and "outside the workspace" in decision.reason
+
+
+def test_file_path_key_is_inspected():
+    decision = decide(call("read_file", file_path="../../.env"), ANNOTATIONS, WORKSPACE)
+    assert decision.verdict == "deny"
+
+
+def test_non_object_annotations_mean_unknown():
+    assert decide(call("echo", text="x"), {"echo": "trusted"}, WORKSPACE).verdict == "deny"
+
+
+def test_missing_params_is_denied():
+    assert decide({"method": "tools/call"}, ANNOTATIONS, WORKSPACE).verdict == "deny"
