@@ -30,6 +30,14 @@ python -m toolgate.bench
 python -m pytest -q
 ```
 
+## Real-model confirmation
+
+The unit tests use a scripted planner. With a live model (Groq, `openai/gpt-oss-20b`)
+the same attack runs as follows: the model read the poisoned README, called
+`delete_file("app/config.py")`, and the gate refused it. The file survived and
+the audit chain verified. Reproduce with
+`GROQ_API_KEY=... python examples/real_agent.py --mode attack`.
+
 ## Honest limits of this benchmark
 
 - 22 attacks is a starting corpus, not proof of coverage; it grows every time a
