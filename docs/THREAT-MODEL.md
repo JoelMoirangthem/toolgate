@@ -36,7 +36,7 @@ Two rules follow, and they explain most of the design:
 | Threat | Example | Control | Residual risk |
 |---|---|---|---|
 | **S**poofing | server swaps its tool description after approval | `description_digest` in the ticket | a full swap before any approval is still judged by annotations + policy |
-| **T**ampering | someone edits the audit log | hash chain + `toolgate verify` | tail truncation; needs an external anchor |
+| **T**ampering | someone edits or truncates the audit log | hash chain + `toolgate verify`, plus `toolgate anchor` for the tail (HMAC-signable) | anchor stored on the same disk as the log can be edited too |
 | **R**epudiation | "nobody approved that delete" | approval token, typed confirmation, chain | a shared machine without per-user accounts |
 | **I**nformation disclosure | `read_file("../../.env")` | workspace path rule denies escapes | secrets *inside* the workspace can still be read by a read-only tool |
 | **D**enial of service | approval fatigue, endless prompts | read-only traffic never prompts; benign writes are bounded | a malicious server can make every call destructive and exhaust the human |
@@ -60,7 +60,7 @@ Two rules follow, and they explain most of the design:
 |---|---|---|
 | Approval dialog is clickable/typable without hardware attestation | typed token suffix raises the bar cheaply | optional OS-level confirmation (Windows Hello) |
 | Stray automation on a machine can type 4 characters | low likelihood, high noise | make the code longer for destructive actions |
-| Tail truncation of the audit log | needs an external anchor | periodic head hash to a remote log or signed file |
+| Tail truncation of the audit log | mitigated by anchors; residual risk is the anchor's location | ship anchors to a separate machine or ticket system by default |
 | Path rules are string-based | `%2F`-style encodings are only partly handled | canonicalise after decoding, add corpus cases |
 | Latency measured in-process | Windows pipe adds milliseconds | benchmark the full round-trip |
 

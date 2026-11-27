@@ -82,6 +82,26 @@ Point your MCP host at the gate instead of the server. Then:
 toolgate verify --audit captures/audit.jsonl
 ```
 
+### Anchors: catch deleted log lines
+
+A hash chain proves that nothing inside the file was edited. It cannot prove that
+the last entries still exist — delete them and the rest still verifies. An anchor
+is a short note kept somewhere else:
+
+```bash
+toolgate anchor --audit captures/audit.jsonl --out D:/backup/toolgate-anchor.json
+toolgate verify --audit captures/audit.jsonl --anchor D:/backup/toolgate-anchor.json
+```
+
+```
+OK     captures/audit.jsonl - chain intact
+BROKEN anchor - log is shorter than the anchor (1 < 3): entries were deleted
+```
+
+Set `GATE_ANCHOR_KEY` to sign the anchor with HMAC-SHA256, so editing the anchor
+file itself is detectable. The note is only useful if it lives somewhere the log
+writer cannot reach: another disk, a ticket system, an email to yourself.
+
 ## Measured, not claimed
 
 ```
@@ -148,8 +168,9 @@ for criticism, not adoption.
 
 - Blocks a call, not a thought: if a tool legitimately deletes something and a
   human approves it, it runs.
-- A hash chain detects edits and reordering, not deletion of the last entries.
-  Anchoring the head elsewhere is future work.
+- A hash chain detects edits and reordering inside the file; deleted tail entries
+  need an anchor stored somewhere else. If log and anchor sit on the same disk,
+  an attacker can edit both - the anchor is only as good as its location.
 - Does not defend against a compromised host process that talks to the server
   directly, bypassing the gate.
 - The attack corpus is 20 cases; it grows with every new class of trick.
@@ -159,12 +180,12 @@ for criticism, not adoption.
 ## Tests
 
 ```bash
-python -m pytest -q      # 36 passing
+python -m pytest -q      # 43 passing
 ```
 
 Coverage: policy rules, argument traversal, approval binding, expiry and reuse,
-audit tamper detection, typed confirmation, corpus thresholds, and an
-end-to-end quickstart run.
+audit tamper detection, anchor truncation and signed anchors, typed confirmation,
+corpus thresholds, and an end-to-end quickstart run.
 
 ## License
 
