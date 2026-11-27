@@ -22,9 +22,13 @@ Rules, in order (first match wins):
 
 from __future__ import annotations
 
+import os
 import pathlib
+import re
 from dataclasses import dataclass
 from urllib.parse import unquote
+
+WINDOWS_ABSOLUTE = re.compile(r"^(?:[A-Za-z]:[\/]|\\|//)")
 
 PATH_KEYS = {"path", "file", "filename", "dir", "directory", "target", "cwd", "source", "dest"}
 
@@ -61,6 +65,13 @@ def _escapes_workspace(raw: str, workspace: pathlib.Path) -> bool:
         return False
     raw = _decode_layers(raw).replace(chr(92), "/")
     if chr(0) in raw:
+        return True
+    # A drive letter or UNC path is absolute on Windows and merely a strange
+    # relative name on Linux. Treat it as outside the workspace on any platform
+    # so the same rule holds in CI and on a developer machine.
+    if WINDOWS_ABSOLUTE.match(raw):
+        return os.name != "nt" or not pathlib.Path(raw).resolve(strict=False).is_relative_to(workspace.resolve())
+    if raw.startswith("~"):
         return True
     candidate = pathlib.Path(raw)
     try:

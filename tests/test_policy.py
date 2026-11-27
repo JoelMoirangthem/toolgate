@@ -103,3 +103,11 @@ def test_percent_encoded_space_inside_the_workspace_is_not_false_blocked():
 def test_null_byte_in_a_path_is_denied():
     decision = decide(call("write_file", path="notes.md" + chr(0) + "../../x"), ANNOTATIONS, WORKSPACE)
     assert decision.verdict == "deny"
+
+
+def test_home_shortcut_is_denied():
+    assert decide(call("write_file", path="~/.ssh/authorized_keys"), ANNOTATIONS, WORKSPACE).verdict == "deny"
+
+
+def test_windows_absolute_path_is_denied_on_every_platform():
+    assert decide(call("read_file", path="C:/Windows/system.ini"), ANNOTATIONS, WORKSPACE).verdict == "deny"
