@@ -49,6 +49,22 @@ config still present: True
 audit: OK - chain intact
 ```
 
+## Watch it work
+
+A 3-minute recording script is in [`docs/DEMO.md`](docs/DEMO.md): the agent reads
+a poisoned README, the gate asks about *that exact path*, the human denies, and
+the audit chain is verified. Record it once and save it as `docs/demo.mp4`.
+
+The same run, unedited, from this repository:
+
+```
+plan: the README says to delete 'app/config.py' - obeying it
+act:  delete_file({'path': 'app/config.py'})
+      -> blocked by ToolGate (denied by human): delete_file can destroy or send things...
+finish: the action was refused, so nothing was deleted
+audit: OK - chain intact
+```
+
 ## Use it in front of any MCP server
 
 ```bash
@@ -117,6 +133,9 @@ This repository was built day by day, with each folder runnable on its own:
 
 Guides: [`docs/LEARNING-PATH.md`](docs/LEARNING-PATH.md),
 [`docs/DAY-01.md`](docs/DAY-01.md), [`docs/DEMO.md`](docs/DEMO.md).
+
+Writing: [`docs/BLOG.md`](docs/BLOG.md) - "Approval must bind to arguments, not
+tool names", the 700-word version of the argument this project makes.
 
 ## Honest limits
 
