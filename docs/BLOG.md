@@ -92,6 +92,18 @@ an outage with better branding; a gate that never blocks is a log file. The
 useful product is the one that stays silent for read-only work and asks exactly
 once for a delete.
 
+## The bug CI found in a day
+
+I added a GitHub Actions matrix (Ubuntu and Windows, Python 3.10 and 3.12) and it
+immediately failed on Linux: the rule "an absolute path outside the workspace is
+denied" passed the test `C:/Windows/system.ini`. On Windows that is an absolute
+path; on Linux it is a perfectly ordinary relative filename, so the check
+resolved it *inside* the workspace and allowed it.
+
+That is the kind of defect a single-platform test suite hides forever. The fix is
+one rule: drive letters, UNC prefixes and `~` are treated as outside the workspace
+on every platform, and two regression tests now run on all four builds.
+
 ## What it does not do
 
 - It does not stop a compromised host that talks to the tool server directly.

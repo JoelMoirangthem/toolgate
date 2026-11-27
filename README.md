@@ -200,7 +200,7 @@ calls to leave your machine. The gate is deliberately local.
 ## Tests
 
 ```bash
-python -m pytest -q      # 43 passing
+python -m pytest -q      # 48 passing
 ```
 
 Coverage: policy rules, argument traversal, approval binding, expiry and reuse,
