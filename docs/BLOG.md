@@ -119,5 +119,5 @@ The model will keep getting better. The interface around it is your job.
 
 ---
 
-*ToolGate is at https://github.com/PSKprem/toolgate — MIT, `pip install -e .`,
+*ToolGate is at https://github.com/JoelMoirangthem/toolgate — MIT, `pip install -e .`,
 and `python examples/demo.py` shows the whole thing in under a minute.*
