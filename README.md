@@ -161,4 +161,4 @@ end-to-end quickstart run.
 
 ## License
 
-Apache-2.0.
+MIT. See [`LICENSE`](LICENSE).
