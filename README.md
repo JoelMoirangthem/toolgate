@@ -136,6 +136,8 @@ Guides: [`docs/LEARNING-PATH.md`](docs/LEARNING-PATH.md),
 
 Writing: [`docs/BLOG.md`](docs/BLOG.md) - "Approval must bind to arguments, not
 tool names", the 700-word version of the argument this project makes.
+Outreach: [`docs/OUTREACH.md`](docs/OUTREACH.md) - five short messages that ask
+for criticism, not adoption.
 
 ## Honest limits
 
