@@ -51,9 +51,14 @@ audit: OK - chain intact
 
 ## Watch it work
 
-A 3-minute recording script is in [`docs/DEMO.md`](docs/DEMO.md): the agent reads
-a poisoned README, the gate asks about *that exact path*, the human denies, and
-the audit chain is verified. Record it once and save it as `docs/demo.mp4`.
+```bash
+python examples/screen_demo.py      # 9 seconds of output, three beats
+```
+
+It shows the blocked delete, the workspace-escape denial, and the audit log
+naming an entry somebody edited. A shot list with narration timings is in
+[`docs/DEMO-90.md`](docs/DEMO-90.md); the longer version with the approval dialog
+is [`docs/DEMO.md`](docs/DEMO.md). Record it once and save it as `docs/demo.mp4`.
 
 The same run, unedited, from this repository:
 

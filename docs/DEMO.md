@@ -1,5 +1,8 @@
 # The three-minute demo
 
+Short on time? `docs/DEMO-90.md` is a 90-second version driven by
+`python examples/screen_demo.py`, with no typing during the take.
+
 Record this once, in one take, no cuts. It is the artefact you send to an
 employer or a design partner. Keep the terminal font large enough to read.
 
