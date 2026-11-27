@@ -3,14 +3,28 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "toolgate"
+name = "toolgate-mcp"
 version = "0.1.0"
-description = "Enforce what an AI agent may do, one tool call at a time."
+description = "Enforce what an AI agent may do, one tool call at a time: argument-bound approval and a hash-chained audit for MCP tools."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Joel M" }]
+authors = [{ name = "Joel Moirangthem" }]
+keywords = ["mcp", "ai-agents", "security", "guardrails", "approval", "audit"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+  "Topic :: Software Development :: Libraries",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/JoelMoirangthem/toolgate"
+Repository = "https://github.com/JoelMoirangthem/toolgate"
+Issues = "https://github.com/JoelMoirangthem/toolgate/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

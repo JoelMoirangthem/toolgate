@@ -70,7 +70,53 @@ Send this, short, no pitch deck:
 Ask for criticism, not adoption. Criticism is what improves the threat model and
 gives you the next three corpus cases.
 
-## 7. After the first ten responses
+## 7. Publish to PyPI (optional, 30 min)
+
+The distribution name is **`toolgate-mcp`** because `toolgate` on PyPI already
+belongs to another project (Toolgate SDK). The command and the import stay
+`toolgate`, which is normal practice.
+
+Build and check locally:
+
+```bash
+cd D:\Ai-agent
+python -m build --no-isolation
+python -m twine check dist/*
+```
+
+**Option A - trusted publishing, no secrets (recommended).** The repository ships
+`.github/workflows/release.yml`, which publishes on any `v*` tag through OIDC.
+One-time setup on PyPI: *Account → Publishing → Add a pending publisher* with
+
+```
+PyPI project name:  toolgate-mcp
+owner:              JoelMoirangthem
+repository:         toolgate
+workflow name:      release.yml
+environment:        pypi
+```
+
+Then release:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+**Option B - API token, one command.**
+
+```bash
+python -m twine upload dist/*     # username: __token__, password: your PyPI token
+```
+
+Verify:
+
+```bash
+pip install toolgate-mcp
+toolgate --help
+```
+
+## 8. After the first ten responses
 
 - Add every new attack they describe to `day07/corpus.py`.
 - Re-run `python bench.py` and republish the table.

@@ -37,6 +37,13 @@ injected deletion was obeyed in 479 of 960 runs across cheap models.
 ## Quickstart (60 seconds)
 
 ```bash
+pip install toolgate-mcp     # the distribution is toolgate-mcp; the command is toolgate
+python examples/demo.py
+```
+
+Working from source instead:
+
+```bash
 pip install -e .
 python examples/demo.py
 ```
