@@ -26,6 +26,12 @@ def main(argv=None):
     verify_cmd.add_argument("--audit", default="captures/audit.jsonl")
     verify_cmd.add_argument("--anchor", help="also compare against an anchor file")
 
+    http_cmd = sub.add_parser("serve-http", help="gate a remote MCP server over Streamable HTTP")
+    http_cmd.add_argument("--upstream", required=True, help="the MCP server URL, e.g. http://127.0.0.1:9100/mcp")
+    http_cmd.add_argument("--listen", default="127.0.0.1:8766", help="where the gate listens (loopback only)")
+    http_cmd.add_argument("--workspace", default="workspace")
+    http_cmd.add_argument("--audit", default="captures/audit.jsonl")
+
     anchor_cmd = sub.add_parser("anchor", help="remember the current head somewhere else")
     anchor_cmd.add_argument("--audit", default="captures/audit.jsonl")
     anchor_cmd.add_argument("--out", required=True, help="where to write the anchor note")
@@ -43,6 +49,11 @@ def main(argv=None):
             print(("OK    " if anchored else "BROKEN") + f" anchor - {anchor_reason}")
             ok = ok and anchored
         return 0 if ok else 1
+    if args.command == "serve-http":
+        from .http_gate import serve
+
+        serve(args.upstream, args.workspace, args.audit, args.listen)
+        return 0
     if args.command == "anchor":
         record = anchors.make_anchor(args.audit, args.out, os.getenv("GATE_ANCHOR_KEY"))
         print(f"anchored {args.audit} at entry {record['count']} -> {args.out}" +

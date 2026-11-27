@@ -104,6 +104,32 @@ Set `GATE_ANCHOR_KEY` to sign the anchor with HMAC-SHA256, so editing the anchor
 file itself is detectable. The note is only useful if it lives somewhere the log
 writer cannot reach: another disk, a ticket system, an email to yourself.
 
+## Remote servers over Streamable HTTP
+
+`toolgate run` speaks stdio. For a remote MCP server, put the same policy in front
+of its HTTP endpoint instead:
+
+```bash
+toolgate serve-http --upstream http://127.0.0.1:9100/mcp                     --listen 127.0.0.1:8766                     --workspace examples/demo_repo
+```
+
+Point the host at `http://127.0.0.1:8766/mcp`. Session headers
+(`Mcp-Session-Id`), protocol headers and JSON bodies pass through; `tools/list`
+responses are read to learn each tool's annotations, and `tools/call` goes through
+the same policy, approval and audit as stdio.
+
+Verified against `examples/http_repo_server.py`:
+
+```
+initialize: {'name': 'repo-server', 'version': '0.1.0'}
+tools: ['list_files', 'read_file', 'delete_file']
+read_file: # Demo repository | isError: False
+delete_file: blocked by ToolGate (denied by human) | isError: True
+```
+
+Limitation, stated plainly: server-initiated messages on a long-lived `GET` stream
+are not proxied yet; `GET` returns 405 with that explanation.
+
 ## Measured, not claimed
 
 ```
@@ -173,7 +199,7 @@ Ordered by what a user feels first, not by what is fun to build.
 
 | Item | Why it matters | Size |
 |---|---|---|
-| Streamable HTTP transport | stdio covers local agents; remote tool servers need HTTP | M |
+| Proxy server-initiated `GET` streams | long-running remote servers push messages; today they get a 405 | M |
 | OS-level confirmation (Windows Hello / Touch ID) | a typed code is good; a signed gesture is better | M |
 | Ship anchors to a remote log | the anchor is only as good as its location | S |
 | Real-model integration test | prove the demo against an actual LLM planner, not the stand-in | M |
@@ -200,7 +226,7 @@ calls to leave your machine. The gate is deliberately local.
 ## Tests
 
 ```bash
-python -m pytest -q      # 48 passing
+python -m pytest -q      # 53 passing
 ```
 
 Coverage: policy rules, argument traversal, approval binding, expiry and reuse,
