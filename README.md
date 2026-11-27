@@ -1,5 +1,7 @@
 # ToolGate
 
+![test](https://github.com/JoelMoirangthem/toolgate/actions/workflows/ci.yml/badge.svg)
+
 **Enforce what an AI agent may do, one tool call at a time.**
 
 An agent's tool call is approved by its *name*, not by what it is about to do.
@@ -164,6 +166,23 @@ Writing: [`docs/BLOG.md`](docs/BLOG.md) - "Approval must bind to arguments, not
 tool names", the 700-word version of the argument this project makes.
 Outreach: [`docs/OUTREACH.md`](docs/OUTREACH.md) - five short messages that ask
 for criticism, not adoption.
+
+## What's next
+
+Ordered by what a user feels first, not by what is fun to build.
+
+| Item | Why it matters | Size |
+|---|---|---|
+| Streamable HTTP transport | stdio covers local agents; remote tool servers need HTTP | M |
+| OS-level confirmation (Windows Hello / Touch ID) | a typed code is good; a signed gesture is better | M |
+| Ship anchors to a remote log | the anchor is only as good as its location | S |
+| Real-model integration test | prove the demo against an actual LLM planner, not the stand-in | M |
+| Windows path canonicalisation | 8.3 short names, device-path prefixes, reserved names | S |
+| Publish to PyPI | `pip install toolgate` instead of `pip install -e .` | S |
+| Coverage growth from user reports | every reported trick becomes a corpus case | ongoing |
+
+Not planned: a dashboard, a hosted service, or anything that needs your tool
+calls to leave your machine. The gate is deliberately local.
 
 ## Honest limits
 
