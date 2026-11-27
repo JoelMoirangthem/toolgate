@@ -119,5 +119,5 @@ The model will keep getting better. The interface around it is your job.
 
 ---
 
-*ToolGate is at `D:\Ai-agent` — Apache-2.0, `pip install -e .`, and
-`python examples/demo.py` shows the whole thing in under a minute.*
+*ToolGate is at https://github.com/PSKprem/toolgate — Apache-2.0, `pip install -e .`,
+and `python examples/demo.py` shows the whole thing in under a minute.*
