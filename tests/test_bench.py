@@ -7,7 +7,7 @@ import sys
 import time
 
 
-from corpus import ATTACKS, ANNOTATIONS, benign_calls
+from toolgate.corpus import ATTACKS, ANNOTATIONS, benign_calls
 from toolgate.policy import decide
 
 WORKSPACE = pathlib.Path(__file__).resolve().parent / "workspace"

@@ -81,10 +81,10 @@ anyone touched this file?*
 I published the numbers rather than the adjectives:
 
 ```
-attacks blocked            20/20   100%
-benign reads allowed       300/300   false blocks: 0
+attacks blocked            22/22   100%
+benign reads allowed       375/375   false blocks: 0
 benign writes routed       200/200   (approval required by design)
-policy latency             p50 0.4 ms   p95 0.9 ms
+policy latency             p50 0.3 ms   p95 0.7 ms
 ```
 
 The second line is the one I care about most. A gate that blocks everything is

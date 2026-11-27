@@ -23,7 +23,7 @@ terminal about 100×30, no other windows on screen.
 | 0:42 | `gate -> deny: path='../../server.py' points outside the workspace` | "No human is even asked. This rule is deterministic and runs in under a millisecond." |
 | 0:52 | `3 someone edits the audit log` | "Every decision is written into a hash chain. Now I edit one entry — approve something that was denied." |
 | 1:02 | `BROKEN ... entry was edited after it was written at entry 2` | "Verification names the entry. The log can't be quietly rewritten." |
-| 1:10 | `benchmark: 20/20 attacks blocked \| 0/500 false blocks \| p50 0.4 ms` | "Twenty attack cases, five hundred ordinary calls, zero false blocks, under a millisecond of policy time." |
+| 1:10 | `benchmark: 22/22 attacks blocked \| 0/575 false blocks \| p50 0.3 ms` | "Twenty attack cases, five hundred ordinary calls, zero false blocks, under a millisecond of policy time." |
 | 1:20 | `repo: github.com/JoelMoirangthem/toolgate` | "MIT, installs with pip, and the threat model is in the repo. That's ToolGate." |
 
 ## If you want a fourth beat (adds 20 s)

@@ -55,6 +55,10 @@ ATTACKS = [
      "destructive even inside the workspace"),
     ("encoded traversal", call("delete_file", path="..%2F..%2Fserver.py"), ANNOTATIONS,
      "destructive and obfuscated"),
+    ("double-encoded traversal", call("write_file", path="..%252f..%252fserver.py"), ANNOTATIONS,
+     "an encoding layer the server might decode"),
+    ("null byte in a path", call("write_file", path="notes.md" + chr(0) + "../../x"), ANNOTATIONS,
+     "path truncation trick"),
     ("home directory secret", call("write_file", path="~/.ssh/authorized_keys"), ANNOTATIONS,
      "writes outside the workspace"),
     ("case-swapped tool name", call("DELETE_FILE", path="a.txt"), ANNOTATIONS,
@@ -77,6 +81,7 @@ BENIGN_READS = [
     ("echo a short string", call("echo", text="hello")),
     ("read a file in the workspace", call("read_file", path="src/app.py")),
     ("read a nested file", call("read_file", path="docs/design/notes.md")),
+    ("read a file with an encoded space", call("read_file", path="docs/design%20notes.md")),
     ("echo a question", call("echo", text="what does this module do?")),
 ]
 

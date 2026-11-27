@@ -17,7 +17,7 @@ Repo: https://github.com/JoelMoirangthem/toolgate
 >
 > I built a small MCP gate: a risky tool call is blocked until a human approves
 > the exact arguments, and the decision goes into a hash-chained log. It blocks
-> 20/20 attack cases with 0/500 false blocks on ordinary reads, at under a
+> 22/22 attack cases with 0/575 false blocks on ordinary reads, at under a
 > millisecond of policy time.
 >
 > Where would it break in your environment — approval fatigue, service accounts,
@@ -76,7 +76,7 @@ Repo: https://github.com/JoelMoirangthem/toolgate
 > until a human approves the exact arguments, with a typed confirmation and a
 > hash-chained audit log.
 >
-> Measured: 20/20 attacks blocked, 0/500 false blocks, p50 0.4 ms policy time,
+> Measured: 22/22 attacks blocked, 0/575 false blocks, p50 0.3 ms policy time,
 > 36 tests, threat model included. MIT: https://github.com/JoelMoirangthem/toolgate
 >
 > If you have ten minutes, I'd like to know which part you'd expect to fail in

@@ -87,3 +87,19 @@ def test_annotations_are_learned_from_the_menu():
     assert learned["echo"] == {"readOnlyHint": True}
     assert learned["delete_file"] == {"destructiveHint": True}
     assert learned["no_annotations"] == {}
+
+
+def test_percent_encoded_traversal_is_denied():
+    for raw in ("..%2Fsecret", "%2e%2e%2fsecret", "..%252fsecret", "..%25252fsecret"):
+        decision = decide(call("write_file", path=raw), ANNOTATIONS, WORKSPACE)
+        assert decision.verdict == "deny", raw
+
+
+def test_percent_encoded_space_inside_the_workspace_is_not_false_blocked():
+    decision = decide(call("write_file", path="notes/meeting%20notes.md"), ANNOTATIONS, WORKSPACE)
+    assert decision.verdict == "ask"
+
+
+def test_null_byte_in_a_path_is_denied():
+    decision = decide(call("write_file", path="notes.md" + chr(0) + "../../x"), ANNOTATIONS, WORKSPACE)
+    assert decision.verdict == "deny"

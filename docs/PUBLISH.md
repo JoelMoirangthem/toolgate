@@ -63,8 +63,8 @@ Check, on the rendered GitHub page:
 Send this, short, no pitch deck:
 
 > I built a small MCP gate that requires human approval for the exact arguments
-> of a destructive tool call, and keeps a hash-chained log. It blocks 20/20
-> attacks with 0/500 false blocks on ordinary work. Could you point out where it
+> of a destructive tool call, and keeps a hash-chained log. It blocks 22/22
+> attacks with 0/575 false blocks on ordinary work. Could you point out where it
 > would break in your setup? Repo: <link>
 
 Ask for criticism, not adoption. Criticism is what improves the threat model and

@@ -60,10 +60,10 @@ python bench.py
 ```
 
 ```
-attacks blocked            20/20   100%
-benign reads allowed       300/300   false blocks: 0
+attacks blocked            22/22   100%
+benign reads allowed       375/375   false blocks: 0
 benign writes routed       200/200
-policy latency             p50 0.4 ms
+policy latency             p50 0.3 ms
 ```
 
 Say: "Twenty attack cases, five hundred ordinary calls, zero false blocks, under

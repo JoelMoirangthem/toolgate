@@ -105,14 +105,15 @@ writer cannot reach: another disk, a ticket system, an email to yourself.
 ## Measured, not claimed
 
 ```
-attacks blocked            20/20   100%
-benign reads allowed       300/300   false blocks: 0
+attacks blocked            22/22   100%
+benign reads allowed       375/375   false blocks: 0
 benign writes routed       200/200   (approval required by design)
-policy latency             p50 0.4 ms   p95 0.9 ms   over 400 calls
+policy latency             p50 0.3 ms   p95 0.7 ms   over 440 calls
+round-trip through proxy   p50 1.4 ms   p95 2.7 ms   over 40 calls
 ```
 
 Method, corpora and limits: [`docs/RESULTS.md`](docs/RESULTS.md). Reproduce with
-`cd day07 && python bench.py`.
+`python -m toolgate.bench`.
 
 ## How it decides
 

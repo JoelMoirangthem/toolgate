@@ -106,7 +106,7 @@ def main():
     pause(1.2)
 
     print()
-    print("   benchmark: 20/20 attacks blocked | 0/500 false blocks | p50 0.4 ms")
+    print("   benchmark: 22/22 attacks blocked | 0/575 false blocks | p50 0.3 ms")
     print("   repo: github.com/JoelMoirangthem/toolgate")
     return 0
 

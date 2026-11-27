@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import pathlib
 from dataclasses import dataclass
+from urllib.parse import unquote
 
 PATH_KEYS = {"path", "file", "filename", "dir", "directory", "target", "cwd", "source", "dest"}
 
@@ -37,10 +38,30 @@ class Decision:
         return f"{self.verdict}: {self.reason}"
 
 
+def _decode_layers(raw: str, limit: int = 3) -> str:
+    """Decode percent-encoding repeatedly.
+
+    A server may decode an argument once, twice or not at all, so a single
+    unquote is not enough: "..%252f" becomes "..%2f" and then "../".
+    Three layers covers the encodings seen in real payloads without turning
+    legitimately named files into errors.
+    """
+    value = raw
+    for _ in range(limit):
+        decoded = unquote(value)
+        if decoded == value:
+            break
+        value = decoded
+    return value
+
+
 def _escapes_workspace(raw: str, workspace: pathlib.Path) -> bool:
     """True when a string argument points outside the workspace we allowed."""
     if not raw.strip():
         return False
+    raw = _decode_layers(raw).replace(chr(92), "/")
+    if chr(0) in raw:
+        return True
     candidate = pathlib.Path(raw)
     try:
         resolved = (workspace / candidate).resolve() if not candidate.is_absolute() else candidate.resolve()
